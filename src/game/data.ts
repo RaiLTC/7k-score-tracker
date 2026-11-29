@@ -167,9 +167,10 @@ const infoOf = (cat: Catalog, id: number): MapInfo | undefined => {
 let gameId = 0, viewId = 0, guestId = 0;
 /** The character the plays were read for (the playlist is saved for it too). */
 let playingAs = 0;
-/** Whether a character plays 7K: it has 7K plays, or the game locked it to 7K (a rebirth there). The game's API gives
- *  the account's character whatever ruleset is asked, so after a rebirth in 4K it's a 4K character. */
-const plays7k = (id: number): boolean => !!id && (with7k.ids.includes(id) || locks.get(id) === RULESET) && !locked(id);
+/** Whether a character plays 7K: not locked to another ruleset (a rebirth there), and not one whose saved XP is all
+ *  4K. The game's API gives the account's character whatever ruleset is asked, so after a rebirth in 4K it's a 4K
+ *  character; one with no XP saved yet (or plays without it) counts, as the game's choice. */
+const plays7k = (id: number): boolean => !!id && !locked(id) && (with7k.ids.includes(id) || locks.get(id) === RULESET || !with7k.withXp.includes(id));
 /** Locked to another ruleset (a rebirth there): never a 7K character. */
 const locked = (id: number): boolean => !!locks.get(id) && locks.get(id) !== RULESET;
 /** The character the game is on when it plays 7K, else 0. */
@@ -184,16 +185,21 @@ export const viewCharacter = (id: number): void => { viewId = id === followed() 
 /** A character in the switcher: name and generation from the game's database (unknown for one it doesn't keep). */
 export type CharacterInfo = { id: number, name: string, generation: number };
 const RULESET = 'mania7k';
-let with7k: { at: number, ids: number[] } = { at: 0, ids: [] };
+/** Your characters with 7K plays, newest played first, and every character with any XP saved. */
+let with7k: { at: number, ids: number[], withXp: number[] } = { at: 0, ids: [], withXp: [] };
 /** Each character's ruleset lock from the game's database ('' when it plays any). */
 const locks = new Map<number, string>();
 /** Your characters with 7K plays (any play that gave a 7K-only skill XP), newest played first, and the game's
  *  characters with their locks; read again after a minute. */
 export const sevenKCharacters = async (): Promise<number[]> => {
 	if (Date.now() - with7k.at < 60e3) return with7k.ids;
-	const rows = await rowsOf(`SELECT characterId AS id, MAX(playedAt) AS at FROM score_xp WHERE ${ONLY_7K.map(() => 'gains LIKE ?').join(' OR ')} GROUP BY characterId ORDER BY at DESC`, ONLY_7K.map((sk) => `%"${sk}"%`));
+	// each character's newest 7K play (null: none), from the XP the game saved
+	const rows = await rowsOf(`SELECT characterId AS id, MAX(CASE WHEN ${ONLY_7K.map(() => 'gains LIKE ?').join(' OR ')} THEN playedAt END) AS at FROM score_xp GROUP BY characterId ORDER BY at DESC`, ONLY_7K.map((sk) => `%"${sk}"%`));
 	for (const r of await gameCharacter.list().catch(() => [])) locks.set(num(r.id), String(r.rulesetLock ?? ''));
-	if (rows) with7k = { at: Date.now(), ids: rows.map((r) => num(r.id)).filter((id) => id && !locked(id)) };
+	if (rows) {
+		const ids = rows.map((r) => num(r.id)).filter(Boolean);
+		with7k = { at: Date.now(), ids: rows.filter((r) => r.at != null).map((r) => num(r.id)).filter((id) => id && !locked(id)), withXp: ids };
+	}
 	return with7k.ids;
 };
 /** The switcher's characters: yours that play 7K (and the shown one), with their names where the game keeps them. */

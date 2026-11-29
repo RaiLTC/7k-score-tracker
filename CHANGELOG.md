@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.18] - 2026-11-29
+
+### Fixed
+
+- Show a reborn 7K character's plays again
+
 ## [1.2.17] - 2026-11-29
 
 ### Fixed
