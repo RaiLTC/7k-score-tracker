@@ -167,26 +167,38 @@ const infoOf = (cat: Catalog, id: number): MapInfo | undefined => {
 let gameId = 0, viewId = 0, guestId = 0;
 /** The character the plays were read for (the playlist is saved for it too). */
 let playingAs = 0;
-/** The character the lists show: the one picked, else the game's. */
-export const shownCharacter = (): number => viewId || gameId || guestId;
-/** The character the game is on (0 before its API answered). */
-export const gameCharacterId = (): number => gameId;
-/** Shows a character's plays (0, or the game's own: follows the game again). */
-export const viewCharacter = (id: number): void => { viewId = id === gameId ? 0 : id; };
+/** Whether a character plays 7K: it has 7K plays, or the game locked it to 7K (a rebirth there). The game's API gives
+ *  the account's character whatever ruleset is asked, so after a rebirth in 4K it's a 4K character. */
+const plays7k = (id: number): boolean => !!id && (with7k.ids.includes(id) || locks.get(id) === RULESET) && !locked(id);
+/** Locked to another ruleset (a rebirth there): never a 7K character. */
+const locked = (id: number): boolean => !!locks.get(id) && locks.get(id) !== RULESET;
+/** The character the game is on when it plays 7K, else 0. */
+export const gameCharacterId = (): number => (plays7k(gameId) ? gameId : 0);
+/** The character the lists follow: the game's when it plays 7K, else your newest played 7K character. */
+const followed = (): number => gameCharacterId() || (with7k.ids.find((id) => !locked(id)) ?? 0);
+/** The character the lists show: the one picked, else the one followed. */
+export const shownCharacter = (): number => viewId || followed() || guestId;
+/** Shows a character's plays (0, or the one followed: follows the game again). */
+export const viewCharacter = (id: number): void => { viewId = id === followed() ? 0 : id; };
 
 /** A character in the switcher: name and generation from the game's database (unknown for one it doesn't keep). */
 export type CharacterInfo = { id: number, name: string, generation: number };
+const RULESET = 'mania7k';
 let with7k: { at: number, ids: number[] } = { at: 0, ids: [] };
-/** Your characters with 7K plays (any play that gave a 7K-only skill XP), newest played first; read again after a minute. */
+/** Each character's ruleset lock from the game's database ('' when it plays any). */
+const locks = new Map<number, string>();
+/** Your characters with 7K plays (any play that gave a 7K-only skill XP), newest played first, and the game's
+ *  characters with their locks; read again after a minute. */
 export const sevenKCharacters = async (): Promise<number[]> => {
 	if (Date.now() - with7k.at < 60e3) return with7k.ids;
 	const rows = await rowsOf(`SELECT characterId AS id, MAX(playedAt) AS at FROM score_xp WHERE ${ONLY_7K.map(() => 'gains LIKE ?').join(' OR ')} GROUP BY characterId ORDER BY at DESC`, ONLY_7K.map((sk) => `%"${sk}"%`));
-	if (rows) with7k = { at: Date.now(), ids: rows.map((r) => num(r.id)).filter(Boolean) };
+	for (const r of await gameCharacter.list().catch(() => [])) locks.set(num(r.id), String(r.rulesetLock ?? ''));
+	if (rows) with7k = { at: Date.now(), ids: rows.map((r) => num(r.id)).filter((id) => id && !locked(id)) };
 	return with7k.ids;
 };
-/** The switcher's characters: yours with 7K plays (and the shown one), with their names where the game keeps them. */
+/** The switcher's characters: yours that play 7K (and the shown one), with their names where the game keeps them. */
 export const characterList = async (): Promise<CharacterInfo[]> => {
-	const ids = [...new Set([...await sevenKCharacters(), shownCharacter()].filter(Boolean))];
+	const ids = [...new Set([...await sevenKCharacters(), gameCharacterId(), shownCharacter()].filter(Boolean))];
 	const rows = await gameCharacter.list().catch(() => []);
 	return ids.map((id) => {
 		const r = rows.find((x) => num(x.id) === id);
@@ -214,6 +226,7 @@ export const latestMark = async (): Promise<string> => {
  *  that character's (then only plays from `from` on). */
 export const recent7k = async (api: Api | undefined, of = 0, from = 0): Promise<Play[]> => {
 	if (!of && !gameId) gameId = num((await askMe(api))?.character_id);
+	if (!of) await sevenKCharacters();
 	if (!of && !shownCharacter()) guestId = num((await gameCharacter.live().catch(() => undefined))?.id);
 	const id = of || shownCharacter();
 	if (!id) throw new TrackerError(TEXT.errors.noCharacter);
@@ -494,10 +507,12 @@ const NOTE_WITHIN = 864e5;
  */
 export const noteStrain = async (api: Api | undefined): Promise<boolean> => {
 	const me = await askMe(api);
-	let noted = me ? await noteFor(me) : false;
+	await sevenKCharacters();
+	// the game's character only when it plays 7K (a 4K one has no 7K strain or levels to note)
+	let noted = me && gameCharacterId() ? await noteFor(me) : false;
 	if (!api?.character) return noted;
 	for (const id of await sevenKCharacters()) {
-		if (id === gameId) continue;
+		if (id === gameCharacterId()) continue;
 		const s = strainStoreOf(id);
 		const newest = num((await rowsOf('SELECT MAX(playedAt) AS at FROM score WHERE characterId = ?', [id]))?.[0]?.at);
 		if (!newest || ((newest in s.plays || Date.now() - newest > NOTE_WITHIN) && !(s.waits ?? 0))) continue;

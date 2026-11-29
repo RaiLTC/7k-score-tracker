@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.17] - 2026-11-29
+
+### Fixed
+
+- A character reborn in 4K no longer shows in the tracker
+
 ## [1.2.16] - 2026-11-28
 
 ### Added
