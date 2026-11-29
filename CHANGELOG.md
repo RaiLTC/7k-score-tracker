@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.19] - 2026-11-29
+
+### Fixed
+
+- Show 7K plays of a character whose 4K and 7K generations the game merged
+
 ## [1.2.18] - 2026-11-29
 
 ### Fixed

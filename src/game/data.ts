@@ -167,16 +167,17 @@ const infoOf = (cat: Catalog, id: number): MapInfo | undefined => {
 let gameId = 0, viewId = 0, guestId = 0;
 /** The character the plays were read for (the playlist is saved for it too). */
 let playingAs = 0;
-/** Whether a character plays 7K: not locked to another ruleset (a rebirth there), and not one whose saved XP is all
- *  4K. The game's API gives the account's character whatever ruleset is asked, so after a rebirth in 4K it's a 4K
- *  character; one with no XP saved yet (or plays without it) counts, as the game's choice. */
-const plays7k = (id: number): boolean => !!id && !locked(id) && (with7k.ids.includes(id) || locks.get(id) === RULESET || !with7k.withXp.includes(id));
-/** Locked to another ruleset (a rebirth there): never a 7K character. */
+/** Whether a character plays 7K: it has 7K plays (whatever its lock: the game shows a character's generations in
+ *  each ruleset as one, and saves 7K plays under it), else it isn't locked to another ruleset and its saved XP isn't
+ *  all 4K. The game's API gives the account's character whatever ruleset is asked, so after a rebirth in 4K it's a 4K
+ *  character until it plays 7K; one with no XP saved yet (or plays without it) counts, as the game's choice. */
+const plays7k = (id: number): boolean => !!id && (with7k.ids.includes(id) || (!locked(id) && (locks.get(id) === RULESET || !with7k.withXp.includes(id))));
+/** Locked to another ruleset (a rebirth there): not a 7K character, unless it has 7K plays. */
 const locked = (id: number): boolean => !!locks.get(id) && locks.get(id) !== RULESET;
 /** The character the game is on when it plays 7K, else 0. */
 export const gameCharacterId = (): number => (plays7k(gameId) ? gameId : 0);
 /** The character the lists follow: the game's when it plays 7K, else your newest played 7K character. */
-const followed = (): number => gameCharacterId() || (with7k.ids.find((id) => !locked(id)) ?? 0);
+const followed = (): number => gameCharacterId() || (with7k.ids[0] ?? 0);
 /** The character the lists show: the one picked, else the one followed. */
 export const shownCharacter = (): number => viewId || followed() || guestId;
 /** Shows a character's plays (0, or the one followed: follows the game again). */
@@ -198,7 +199,7 @@ export const sevenKCharacters = async (): Promise<number[]> => {
 	for (const r of await gameCharacter.list().catch(() => [])) locks.set(num(r.id), String(r.rulesetLock ?? ''));
 	if (rows) {
 		const ids = rows.map((r) => num(r.id)).filter(Boolean);
-		with7k = { at: Date.now(), ids: rows.filter((r) => r.at != null).map((r) => num(r.id)).filter((id) => id && !locked(id)), withXp: ids };
+		with7k = { at: Date.now(), ids: rows.filter((r) => r.at != null).map((r) => num(r.id)).filter(Boolean), withXp: ids };
 	}
 	return with7k.ids;
 };
