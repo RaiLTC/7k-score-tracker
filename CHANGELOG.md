@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.21] - 2026-12-01
+
+### Fixed
+
+- Don't share plays from the PBE
+
 ## [1.2.20] - 2026-12-01
 
 ### Added

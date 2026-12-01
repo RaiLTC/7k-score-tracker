@@ -4,7 +4,7 @@
 
 import { Addon, buildMeta, gameHost, HotkeyManager, isolateInput, keepFocus } from '@oss-idle/addon-sdk';
 import { createGenZ } from './ui/genz.js';
-import { type CharacterPlays, FETCH_AFTER, fetchIn, fetchLevels, fetchStats, fetchTable, nextSendAt, sendBatch, sentCount, sentUpTo, sharedInfos, type SharedLevels, type SharedStats, type SharedTable, sharedTable, startSharing, tableDue, takeNote, waitingCount } from './game/shared.js';
+import { type CharacterPlays, FETCH_AFTER, fetchIn, fetchLevels, fetchStats, fetchTable, nextSendAt, onPbe, sendBatch, sentCount, sentUpTo, sharedInfos, type SharedLevels, type SharedStats, type SharedTable, sharedTable, startSharing, tableDue, takeNote, waitingCount } from './game/shared.js';
 import { nearLevel } from './rules/similar.js';
 import { noteSurprise, surprised } from './game/surprise.js';
 import { noteThrone } from './game/myspace.js';
@@ -174,7 +174,7 @@ export class Tracker extends Addon {
 						${settingRow(TEXT.accent, TEXT.accentHelp, `<span class="swatches" role="radiogroup" aria-label="${TEXT.accent}">${swatches}<input type="color" tabindex="-1" aria-hidden="true" data-custom-color></span>`)}
 						${settingRow(TEXT.genz, TEXT.genzHelp, choice('genz', TEXT.genz, TEXT.oldOptions))}
 						${settingRow(TEXT.myspace, TEXT.myspaceHelp, choice('myspace', TEXT.myspace, TEXT.oldOptions))}
-						${settingRow(TEXT.shareSetting, TEXT.shareSettingHelp, choice('share', TEXT.shareSetting, TEXT.oldOptions))}
+						${settingRow(TEXT.shareSetting, TEXT.shareSettingHelp, choice('share', TEXT.shareSetting, TEXT.oldOptions), ' data-share-help').replace('class="settings-row"', 'class="settings-row" data-share-row')}
 						</section>
 						<section class="settings-box" data-genz-settings hidden><div class="settings-group">${TEXT.groups.genz}</div>
 						<details class="settings-fold"><summary>${TEXT.animations}</summary>
@@ -274,6 +274,10 @@ export class Tracker extends Addon {
 				const v = s[input.dataset.at as 'atCount' | 'atMin' | 'atMax'];
 				input.value = input.dataset.at === 'atMax' && !v ? '' : String(v);
 			}
+			// on the PBE nothing is shared: the setting greyed out, saying why
+			const pbeNow = onPbe();
+			$('[data-share-row]').classList.toggle('unavailable', pbeNow);
+			$('[data-share-help]').textContent = pbeNow ? TEXT.sharePbe : TEXT.shareSettingHelp;
 			// Similar level: its levels either side while it's on, the description hidden to make room
 			$('[data-similar-field]').hidden = s.similar !== 'on';
 			$('[data-shared-note]').hidden = s.similar === 'on';
@@ -831,7 +835,7 @@ export class Tracker extends Addon {
 		// your next batch (while sharing): how many plays wait to go, and a countdown to when they go
 		const showPool = () => {
 			const box = $('[data-next-batch]');
-			box.hidden = this.settings.share !== 'on';
+			box.hidden = this.settings.share !== 'on' || onPbe();
 			if (box.hidden) return;
 			const sec = Math.ceil(Math.max(0, nextSendAt() - Date.now()) / 1000);
 			$('[data-stat="next-in"]').textContent = TEXT.statNextIn(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
@@ -888,7 +892,7 @@ export class Tracker extends Addon {
 			$('.card.best:not(.recent-best)').hidden = next !== 'best';
 			$('.legend').hidden = next !== 'best' && next !== 'shared';
 			$('.shared').hidden = next !== 'shared';
-			$('.share-veil').hidden = next !== 'shared' || this.settings.share !== 'ask';
+			$('.share-veil').hidden = next !== 'shared' || this.settings.share !== 'ask' || onPbe();
 			// Make a Playlist belongs to Shared: hidden on the other tabs (what's picked stays)
 			pickPop.hidden = next !== 'shared' || !picked;
 			closePickMenu();

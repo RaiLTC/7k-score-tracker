@@ -392,6 +392,7 @@ export const TEXT = {
 	shareDisagree: 'Disagree',
 	shareSetting: 'Share my plays',
 	shareSettingHelp: 'Your shared plays will go into Shared',
+	sharePbe: 'Can’t share plays on PBE',
 	hideSkill: (name: string) => `${name}: shown, then maps it’s the top skill of hidden, then every map it’s a top skill of hidden`,
 	total: 'Total',
 	playInfo: { length: 'Length', sr: 'SR', pp: 'PP' },

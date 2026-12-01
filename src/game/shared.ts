@@ -12,6 +12,7 @@
 import { buildMeta, gameHost } from '@oss-idle/addon-sdk';
 import { type MapInfo, type Play, num } from '../rules/logic.js';
 import { basePlays, levelHistory, mapInfos } from './data.js';
+import { pbeIn } from '../rules/pbe.js';
 
 export const SHARED_URL = 'https://7k-shared.7k-shared-database.workers.dev';
 
@@ -55,6 +56,17 @@ const write = (key: string, value: unknown) => { try { localStorage.setItem(key,
 
 /** The game's version, which the server keeps plays apart by (a patch starts fresh). */
 export const gameVersion = (): string => gameHost()?.version || buildMeta().gameVersion || '';
+
+let pbe = false;
+/** Whether the game is the PBE (it talks to the PBE's server): its plays can't be shared. Kept once it is. */
+export const onPbe = (): boolean => {
+	if (!pbe) {
+		try {
+			pbe = pbeIn(performance.getEntriesByType('resource').map((e) => e.name));
+		} catch { /* no timings: not known */ }
+	}
+	return pbe;
+};
 
 /** This computer's random player id, made the first time it's needed. */
 const playerId = (): string => {
@@ -119,7 +131,7 @@ export const nextSendAt = (): number => (Math.floor((sentState().tryAt + SEND_LE
  */
 export const sendBatch = async (all: CharacterPlays[]): Promise<number> => {
 	const s = sentState(), now = Date.now();
-	if (!s.since || now < nextSendAt() || sharedTable()?.sharing === false) return 0;
+	if (!s.since || now < nextSendAt() || sharedTable()?.sharing === false || onPbe()) return 0;
 	const game = gameVersion();
 	if (!game) return 0;
 	// due: the next check is at the next send time, whether anything goes or not
