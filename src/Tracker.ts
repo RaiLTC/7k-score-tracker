@@ -745,8 +745,8 @@ export class Tracker extends Addon {
 		let picked: { map: number, rate: number, repeat: number }[] | null = null;
 		win.insertAdjacentHTML('beforeend', `<section class="pick-pop" role="dialog" aria-label="${TEXT.pickTitle}" hidden><div class="head"><span class="title">${TEXT.pickTitle} - <span data-pick-preview>${esc(TEXT.pickName(''))}</span></span><span class="muted" data-pick-count></span></div><div class="pick-list" data-pick-list></div>
 			<div class="foot"><button type="button" class="btn small" data-action="pick-close">${TEXT.close}</button><input type="text" class="num-field" maxlength="40" autocomplete="off" spellcheck="false" placeholder="${TEXT.pickNamePlaceholder}" data-pick-name><button type="button" class="btn small" data-action="pick-create">${TEXT.pickCreate}</button></div></section>
-			<div class="pick-menu" role="menu" hidden></div>`);
-		const pickPop = $('.pick-pop'), pickMenu = $('.pick-menu');
+			<div class="pick-menu" role="menu" data-pick-menu hidden></div>`);
+		const pickPop = $('.pick-pop'), pickMenu = $('[data-pick-menu]');
 		const pickLabel = (map: number) => {
 			const i = sharedState.infos[map];
 			return i ? `${i.title}${i.difficulty ? ` · ${i.difficulty}` : ''}` : TEXT.map(map);

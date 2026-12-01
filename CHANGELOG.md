@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.22] - 2026-12-01
+
+### Fixed
+
+- Right-click in Make a Playlist opens its menu again
+
 ## [1.2.21] - 2026-12-01
 
 ### Fixed
