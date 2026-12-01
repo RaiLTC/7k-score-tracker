@@ -36,6 +36,8 @@ export type Settings = {
 	muteAll: OnOff, focusOnly: OnOff,
 	/** All Time Highest's playlist: how many maps, and the XP per time (in the unit shown) they're between; 0 = no max. */
 	atCount: number, atMin: number, atMax: number,
+	/** Shared from only the players near your level in each skill, and how many levels either side. */
+	similar: OnOff, similarRange: number,
 	/** The accuracy XP a new play must give a map (more than this) for ADHD Mode's accuracy surprise. */
 	surpriseXp: number,
 	/** Skills hidden in Most effective maps and the recent list: `hidden`, maps that give it the most XP; `removed`,
@@ -51,7 +53,7 @@ export const ACCENTS: Record<Exclude<AccentId, 'custom'>, string> = {
 
 export const DEFAULTS: Settings = {
 	hotkey: 'Alt+Shift+S', view: 'plays', unit: 'm', buttons: 'solid', skillsAs: 'bar', strainAs: 'bar', strainMode: 'max', accent: 'neutral', customAccent: '#4fd1c5',
-	recent: 'show', recentFor: 1, recentUnit: 'h', recentCount: 10, bestCount: 25, avgOf: 1, avgOfRecent: 0, oldOn: 'off', oldFor: 12, oldUnit: 'h', strainFor: 3, strainUnit: 'h', outdateLevel: 'on', outdatePrestige: 'on', advanced: 'off', genz: 'off', myspace: 'off', myspaceDark: 'off', volume: 50, soundClick: 'on', soundTab: 'on', soundOpen: 'on', soundPlay: 'on', soundBest: 'on', soundTicks: 'on', soundFlash: 'on', soundCopy: 'on', animButtons: 'on', animSwitches: 'on', animWindow: 'on', animPages: 'on', animFlash: 'on', animBars: 'on', animPlays: 'on', animRows: 'on', animConfetti: 'on', soundSurprise: 'on', soundHorn: 'on', surpriseOpen: 'on', muteAll: 'off', focusOnly: 'on', atCount: 25, atMin: 0, atMax: 0, surpriseXp: 2000, hidden: [], removed: [], focused: [], share: 'ask', playlistId: 0,
+	recent: 'show', recentFor: 1, recentUnit: 'h', recentCount: 10, bestCount: 25, avgOf: 1, avgOfRecent: 0, oldOn: 'off', oldFor: 12, oldUnit: 'h', strainFor: 3, strainUnit: 'h', outdateLevel: 'on', outdatePrestige: 'on', advanced: 'off', genz: 'off', myspace: 'off', myspaceDark: 'off', volume: 50, soundClick: 'on', soundTab: 'on', soundOpen: 'on', soundPlay: 'on', soundBest: 'on', soundTicks: 'on', soundFlash: 'on', soundCopy: 'on', animButtons: 'on', animSwitches: 'on', animWindow: 'on', animPages: 'on', animFlash: 'on', animBars: 'on', animPlays: 'on', animRows: 'on', animConfetti: 'on', soundSurprise: 'on', soundHorn: 'on', surpriseOpen: 'on', muteAll: 'off', focusOnly: 'on', atCount: 25, atMin: 0, atMax: 0, similar: 'off', similarRange: 1, surpriseXp: 2000, hidden: [], removed: [], focused: [], share: 'ask', playlistId: 0,
 };
 
 export const settingsStore = createSettings<Settings>('7k-score-tracker', DEFAULTS);
@@ -137,6 +139,8 @@ export const loadSettings = (): Settings => {
 		atCount: wholeOf(s.atCount, 1, ALL_TIME_COUNT) ?? DEFAULTS.atCount,
 		atMin: wholeOf(s.atMin, 0, 99999999) ?? DEFAULTS.atMin,
 		atMax: wholeOf(s.atMax, 0, 99999999) ?? DEFAULTS.atMax,
+		similar: oneOf(s.similar, ['off', 'on'], DEFAULTS.similar),
+		similarRange: wholeOf(s.similarRange, 0, 99) ?? DEFAULTS.similarRange,
 		surpriseXp: wholeOf(s.surpriseXp, 0, NUMBER_MAX.surpriseXp) ?? DEFAULTS.surpriseXp,
 		soundCopy: oneOf(s.soundCopy, ['off', 'on'], DEFAULTS.soundCopy),
 		oldFor: wholeOf(s.oldFor) ?? DEFAULTS.oldFor,

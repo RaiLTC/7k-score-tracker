@@ -30,6 +30,7 @@ type CharacterAnswer = { character_id?: number, fatigue?: { minutes?: number, at
 type Api = {
 	me?: (options?: { ruleset?: string }) => Promise<CharacterAnswer | null | undefined>,
 	character?: (id: number, options?: { ruleset?: string }) => Promise<CharacterAnswer | null | undefined>,
+	characters?: (ids: number[], options?: { ruleset?: string }) => Promise<{ character_id?: number }[] | null | undefined>,
 };
 /** id → [title, difficulty, keys, length in seconds, stars, mapper]; when it was fetched and last tried; maps it
  *  didn't have: id → [tries, when to try again]. */
@@ -203,9 +204,28 @@ export const sevenKCharacters = async (): Promise<number[]> => {
 	}
 	return with7k.ids;
 };
-/** The switcher's characters: yours that play 7K (and the shown one), with their names where the game keeps them. */
-export const characterList = async (): Promise<CharacterInfo[]> => {
-	const ids = [...new Set([...await sevenKCharacters(), gameCharacterId(), shownCharacter()].filter(Boolean))];
+/** The characters the game's API still knows, asked once per game session for the ones listed (null: not asked, or
+ *  it couldn't answer). A character the game merged into another (a rebirth in a second mode) is gone from it. */
+let stillThere: { asked: Set<number>, known: Set<number> } | null = null;
+const charactersKnown = async (api: Api | undefined, ids: number[]): Promise<Set<number> | null> => {
+	if (stillThere && ids.every((id) => stillThere!.asked.has(id))) return stillThere.known;
+	if (!api?.characters) return null;
+	try {
+		const answer = await api.characters(ids, { ruleset: RULESET });
+		if (!Array.isArray(answer)) return null;
+		stillThere = { asked: new Set(ids), known: new Set(answer.map((c) => num(c.character_id)).filter(Boolean)) };
+		return stillThere.known;
+	} catch {
+		return null;
+	}
+};
+/** The switcher's characters: yours that play 7K (and the shown one), with their names where the game keeps them;
+ *  one the game's API no longer knows (merged away) is left out, unless it's the game's or the shown one. */
+export const characterList = async (api?: Api): Promise<CharacterInfo[]> => {
+	const all = [...new Set([...await sevenKCharacters(), gameCharacterId(), shownCharacter()].filter(Boolean))];
+	// guests (negative ids) are this computer's own: the API doesn't know them
+	const known = await charactersKnown(api, all.filter((id) => id > 0));
+	const ids = all.filter((id) => !known || id <= 0 || known.has(id) || id === gameCharacterId() || id === shownCharacter());
 	const rows = await gameCharacter.list().catch(() => []);
 	return ids.map((id) => {
 		const r = rows.find((x) => num(x.id) === id);

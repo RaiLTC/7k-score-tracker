@@ -149,6 +149,24 @@ export const sendBatch = async (all: CharacterPlays[]): Promise<number> => {
 	}
 };
 
+/** Similar level's players per map (`map@rate` → the skills, then per player [level, …, base XP, …]). */
+export type SharedLevels = Record<string, [string[], (number | null)[][]]>;
+let levelsKept: { made: string, fetched: number, value: SharedLevels } | null = null;
+/** Similar level's players, kept in memory and fetched again as the table is (at :00, :10, :20…), only while it's on;
+ *  unchanged since the kept one: nothing is downloaded. The kept one when the server can't be reached. */
+export const fetchLevels = async (): Promise<SharedLevels | null> => {
+	if (levelsKept && levelsKept.fetched >= lastSaved(Date.now())) return levelsKept.value;
+	try {
+		const since = levelsKept?.made ? `?since=${encodeURIComponent(levelsKept.made)}` : '';
+		const res = await fetch(`${SHARED_URL}/v1/levels${since}`, { cache: 'no-store' });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const body = await res.json() as { same?: boolean, made?: string, levels?: SharedLevels };
+		if (body.same && levelsKept) levelsKept.fetched = Date.now();
+		else levelsKept = { made: String(body.made ?? ''), fetched: Date.now(), value: body.levels ?? {} };
+	} catch { /* the kept one */ }
+	return levelsKept?.value ?? null;
+};
+
 /** The map table kept on this computer (null before the first fetch). */
 export const sharedTable = (): SharedTable | null => read<SharedTable>(TABLE_KEY);
 

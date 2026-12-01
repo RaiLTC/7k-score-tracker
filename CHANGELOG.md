@@ -2,6 +2,16 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.20] - 2026-12-01
+
+### Added
+
+- Shared: Similar level, to see only players within a set number of levels of yours in each skill
+
+### Fixed
+
+- Characters the game merged into another no longer show in the character switcher
+
 ## [1.2.19] - 2026-11-29
 
 ### Fixed

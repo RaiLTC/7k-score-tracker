@@ -4,7 +4,8 @@
 
 import { Addon, buildMeta, gameHost, HotkeyManager, isolateInput, keepFocus } from '@oss-idle/addon-sdk';
 import { createGenZ } from './ui/genz.js';
-import { type SharedStats, type SharedTable, FETCH_AFTER, fetchIn, fetchStats, fetchTable, nextSendAt, sendBatch, sentCount, waitingCount, sharedInfos, sharedTable, startSharing, tableDue, takeNote, sentUpTo, type CharacterPlays } from './game/shared.js';
+import { type CharacterPlays, FETCH_AFTER, fetchIn, fetchLevels, fetchStats, fetchTable, nextSendAt, sendBatch, sentCount, sentUpTo, sharedInfos, type SharedLevels, type SharedStats, type SharedTable, sharedTable, startSharing, tableDue, takeNote, waitingCount } from './game/shared.js';
+import { nearLevel } from './rules/similar.js';
 import { noteSurprise, surprised } from './game/surprise.js';
 import { noteThrone } from './game/myspace.js';
 import { allTime7k, basePlays, type CharacterInfo, characterList, debugData, debugPlay, gameCharacterId, latestMark, levelHistory, newMaps, noteStrain, recent7k, savePlaylist, sevenKCharacters, shownCharacter, strainNow, strainOf, strainWaiting, TrackerError, viewCharacter } from './game/data.js';
@@ -163,7 +164,7 @@ export class Tracker extends Addon {
 					<section class="card suggest" hidden><div class="card-head"><span class="title">${TEXT.suggestTitle}</span><span class="muted">${TEXT.suggestNote}</span><span class="suggest-from">${choice('strainMode', TEXT.strainMode, TEXT.strainModeOptions)}</span><button type="button" class="btn small suggest-now" data-action="suggest" title="${TEXT.suggestHelp}">${TEXT.suggest}</button></div>
 						<div class="suggest-warn">${TEXT.suggestWarn}</div>
 						<div class="suggest-body" data-suggest>${messageHtml(TEXT.suggestFirst)}</div></section>
-					<section class="card shared" hidden><div class="card-head"><span class="title">${TEXT.shared}</span><span class="muted">${TEXT.sharedNote}</span><span class="muted shared-status" data-shared-status></span><button type="button" class="btn small" data-action="pick-open">${TEXT.pickOpen}</button></div><div class="shared-stats"><span>${TEXT.statYou}<b data-stat="you">–</b></span><span>${TEXT.statPool}<b data-stat="pool">–</b></span><span data-stat-players>${TEXT.statPlayers}<b data-stat="players">–</b></span><span>${TEXT.statRate}<b data-stat="rate">–</b></span><span data-next-batch hidden>${TEXT.statNext}<b data-stat="next">0</b><i data-stat="next-in"></i></span><span data-fetch class="idle">${TEXT.statFetch}<b data-stat="fetch">01:00</b></span></div><div class="list" data-list="shared"></div></section>
+					<section class="card shared" hidden><div class="card-head"><span class="title">${TEXT.shared}</span><span class="muted" data-shared-note>${TEXT.sharedNote}</span><span class="similar"><span class="label">${TEXT.similar}</span>${choice('similar', TEXT.similar, TEXT.oldOptions)}<label class="inline-field" data-similar-field hidden>±<input type="text" class="num-field" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false" aria-label="${TEXT.similarRange}" data-similar-range>${TEXT.similarLevels}</label></span><span class="muted shared-status" data-shared-status></span><button type="button" class="btn small" data-action="pick-open">${TEXT.pickOpen}</button></div><div class="shared-stats"><span>${TEXT.statYou}<b data-stat="you">–</b></span><span>${TEXT.statPool}<b data-stat="pool">–</b></span><span data-stat-players>${TEXT.statPlayers}<b data-stat="players">–</b></span><span>${TEXT.statRate}<b data-stat="rate">–</b></span><span data-next-batch hidden>${TEXT.statNext}<b data-stat="next">0</b><i data-stat="next-in"></i></span><span data-fetch class="idle">${TEXT.statFetch}<b data-stat="fetch">01:00</b></span></div><div class="list" data-list="shared"></div></section>
 					<section class="card debug" hidden><div class="card-head"><span class="title">${TEXT.debug}</span><span class="muted">${TEXT.debugNote}</span><button type="button" class="btn small copy-all" data-action="advanced" aria-pressed="false" title="${TEXT.advancedHelp}">${TEXT.advanced}</button><button type="button" class="btn small" data-action="copy" data-copy="all">${TEXT.copyAll}</button></div><div class="debug-body" data-debug></div></section>
 					<section class="card changelog" hidden><div class="card-head"><span class="title">${TEXT.changelog}</span><span class="muted">${TEXT.changelogNote}</span></div><div class="changelog-body" data-changelog></div></section>
 					<section class="card settings" hidden><div class="card-head"><span class="title">${TEXT.settings}</span></div>
@@ -273,6 +274,10 @@ export class Tracker extends Addon {
 				const v = s[input.dataset.at as 'atCount' | 'atMin' | 'atMax'];
 				input.value = input.dataset.at === 'atMax' && !v ? '' : String(v);
 			}
+			// Similar level: its levels either side while it's on, the description hidden to make room
+			$('[data-similar-field]').hidden = s.similar !== 'on';
+			$('[data-shared-note]').hidden = s.similar === 'on';
+			$<HTMLInputElement>('[data-similar-range]').value = String(s.similarRange);
 			$('[data-best-note]').textContent = $('[data-recent-note]').textContent = TEXT.bestNote[s.unit] ?? '';
 			$('[data-recent-title]').textContent = TEXT.recentTitle(s.recentFor, s.recentUnit);
 			// ADHD Mode's own settings only while it's on, and only from the next time Settings is opened after turning
@@ -623,6 +628,17 @@ export class Tracker extends Addon {
 			});
 		}
 
+		// Similar level's field: a whole number, saved as it's left (one that can't be read goes back)
+		const rangeInput = $<HTMLInputElement>('[data-similar-range]');
+		this.on(rangeInput, 'input', () => { rangeInput.value = rangeInput.value.replace(/\D/g, ''); });
+		this.on(rangeInput, 'keydown', (event) => { if ((event as KeyboardEvent).key === 'Enter') rangeInput.blur(); else deleteKeys(rangeInput, event as KeyboardEvent); });
+		this.on(rangeInput, 'change', () => {
+			const n = wholeOf(rangeInput.value, 0, 99);
+			if (n !== null) this.save({ similarRange: n });
+			applyLook();
+			if (page === 'shared') renderLists();
+		});
+
 		// near the end of Recent plays: the next 50 (only while scrolling, nothing runs otherwise)
 		this.on(playsList, 'scroll', () => {
 			if (!plays || page !== 'plays' || playsList.scrollTop + playsList.clientHeight < playsList.scrollHeight - 300) return;
@@ -644,16 +660,30 @@ export class Tracker extends Addon {
 
 		let page: Page = this.settings.view;
 		// ---- Shared: the table (kept on this computer, fetched again once it's an hour old), drawn like All Time Highest
-		let sharedState: { table: SharedTable | null, infos: Record<number, MapInfo | undefined>, loading: boolean } = { table: sharedTable(), infos: {}, loading: false };
+		let sharedState: { table: SharedTable | null, infos: Record<number, MapInfo | undefined>, loading: boolean, levels: SharedLevels | null } = { table: sharedTable(), infos: {}, loading: false, levels: null };
 		const loadShared = async (force = false) => {
 			if (sharedState.loading) return;
 			sharedState.loading = true;
 			try {
 				const table = await fetchTable(force);
-				sharedState = { table, infos: table ? await sharedInfos(table) : {}, loading: false };
+				sharedState = { ...sharedState, table, infos: table ? await sharedInfos(table) : {}, loading: false };
 			} finally { sharedState.loading = false; }
 			if (page === 'shared') renderLists();
+			void loadLevels();
 		};
+		/** Similar level's players: only while it's on, fetched as the table is. */
+		const loadLevels = async () => {
+			if (this.settings.similar !== 'on') return;
+			const levels = await fetchLevels();
+			if (levels === sharedState.levels) return;
+			sharedState.levels = levels;
+			if (page === 'shared') renderLists();
+		};
+		/** Your level in each skill now (the shown character's last noted levels). */
+		const myLevels = (): Record<string, number> => Object.fromEntries(Object.entries(levelHistory()).flatMap(([sk, marks]) => {
+			const last = marks[marks.length - 1];
+			return last ? [[sk, num(last[1])]] : [];
+		}));
 		// Shared draws its first 50 songs, and the next 50 as you scroll near the end (as Recent plays does)
 		let sharedSongsList: SharedSong[] = [], sharedShown = PLAYS_BATCH;
 		this.on(sharedList, 'scroll', () => {
@@ -672,14 +702,23 @@ export class Tracker extends Addon {
 			const part = (g: Play['gains']) => shareOf(g, focused);
 			// your own XP per minute at each map and rate (your latest play there)
 			const yours = new Map((plays ? bestMaps(plays, 1) : []).map((m) => [`${m.beatmapId}@${m.rate}`, m.perMinute * part(m.gains)]));
-			const rows: SharedRow[] = table.maps.map((m) => ({ ...m, perMinute: m.perMinute * part(m.base), info: infos[m.map], you: yours.get(`${m.map}@${m.rate}`) ?? 0, mapPlayers: m.mapPlayers ?? m.players }))
+			// Similar level: each map from only the players near your levels (one nobody near played drops out)
+			const similar = s.similar === 'on';
+			if (similar && !sharedState.levels) { sharedList.innerHTML = messageHtml(TEXT.similarLoading); void loadLevels(); return; }
+			const mine = similar ? myLevels() : {}, range = s.similarRange;
+			const near = (m: SharedTable['maps'][number]) => {
+				if (!similar) return m;
+				const r = nearLevel(m, sharedState.levels?.[`${m.map}@${m.rate}`], mine, range);
+				return r ? { ...m, ...r, mapPlayers: 0 } : null;
+			};
+			const rows: SharedRow[] = table.maps.flatMap((m0) => { const m = near(m0); return m ? [m] : []; }).map((m) => ({ ...m, perMinute: m.perMinute * part(m.base), info: infos[m.map], you: yours.get(`${m.map}@${m.rate}`) ?? 0, mapPlayers: m.mapPlayers || m.players }))
 				.filter((m) => (!searching(query) || fitsSearch(query, m.info, m.map, m.rate, m.base)) && m.perMinute > 0
 					// hidden skills as elsewhere: a hidden main skill, or a removed skill among the top 2
 					&& !hidden.includes(mainSkill(m.base)) && !topSkills(m.base).some((sk) => removed.includes(sk)));
 			// songs, their difficulties, each difficulty's rates
 			const songs = sharedSongs(rows);
 			sharedSongsList = songs;
-			sharedList.innerHTML = sharedHtml(songs, s.unit, s.skillsAs, searching(query) ? TEXT.noMatch : TEXT.sharedNone, 0, sharedShown);
+			sharedList.innerHTML = sharedHtml(songs, s.unit, s.skillsAs, searching(query) ? TEXT.noMatch : similar ? TEXT.similarNone : TEXT.sharedNone, 0, sharedShown);
 			status.textContent = TEXT.sharedUpdated(agoText(Date.now() - table.fetched), songs.length);
 			showPool();
 		};
@@ -975,7 +1014,7 @@ export class Tracker extends Addon {
 		let characters: CharacterInfo[] = [];
 		const charName = (c: CharacterInfo) => esc(c.name || TEXT.charUnknown(c.id));
 		const drawSwitcher = async () => {
-			characters = await characterList().catch(() => characters);
+			characters = await characterList(gameApi()).catch(() => characters);
 			const inGame = gameCharacterId(), shown = shownCharacter();
 			characters.sort((a, b) => Number(b.id === inGame) - Number(a.id === inGame) || b.generation - a.generation);
 			charSwitch.hidden = characters.length < 2;
@@ -1272,6 +1311,7 @@ export class Tracker extends Addon {
 				if (set === 'recent') $('.recent-best').hidden = page !== 'best' || value === 'hide' || allTime;
 				if (set === 'genz' && value === 'on') genz.viewShown(listsOf(page));
 				if (set === 'share' && value === 'on') startSharing();
+				if (set === 'similar') { if (value === 'on') void loadLevels(); if (page === 'shared') renderLists(); }
 				if (['unit', 'skillsAs', 'strainAs', 'recentUnit', 'oldOn', 'oldUnit', 'outdateLevel', 'outdatePrestige'].includes(set)) renderLists();
 				// Strain: picked again from the other plays, if it was picked
 				if ((set === 'strainMode' || set === 'strainUnit') && suggested) void pickSuggest();

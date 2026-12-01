@@ -208,7 +208,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Shared: each map's base XP from everyone's plays */
 .shared .row { grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 72px 72px 124px; }
 .shared .row > :nth-child(n+2):nth-child(-n+6) { text-align: center; }
-.shared .card-head .shared-status { margin-left: auto; }
+.shared .card-head { align-items: center; }
+/* Similar level, before the status: the switch, and while it's on the levels either side (the description hides) */
+.shared .card-head .similar { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+.shared .card-head .similar + .shared-status { margin-left: 0; }
+.similar .label { color: var(--muted); font-size: 12px; }
+.similar .seg button { padding: 3px 10px; }
+.similar .inline-field { white-space: nowrap; }
+.similar .inline-field[hidden] { display: none; }
+.similar .inline-field .num-field { width: 44px; height: 26px; padding: 0 6px; text-align: center; }
+.shared .card-head .shared-status { margin-left: auto; white-space: nowrap; }
+.shared .card-head .btn { white-space: nowrap; flex-shrink: 0; }
 /* Shared's statistics bar */
 .shared-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .shared-stats > span { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
