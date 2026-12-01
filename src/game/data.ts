@@ -535,16 +535,32 @@ const NOTE_WITHIN = 864e5;
 export const noteStrain = async (api: Api | undefined): Promise<boolean> => {
 	const me = await askMe(api);
 	await sevenKCharacters();
+	// the characters asked about this time: a wait left on any other is dropped below
+	const asked = new Set<number>();
 	// the game's character only when it plays 7K (a 4K one has no 7K strain or levels to note)
-	let noted = me && gameCharacterId() ? await noteFor(me) : false;
-	if (!api?.character) return noted;
-	for (const id of await sevenKCharacters()) {
-		if (id === gameCharacterId()) continue;
-		const s = strainStoreOf(id);
-		const newest = num((await rowsOf('SELECT MAX(playedAt) AS at FROM score WHERE characterId = ?', [id]))?.[0]?.at);
-		if (!newest || ((newest in s.plays || Date.now() - newest > NOTE_WITHIN) && !(s.waits ?? 0))) continue;
-		const answer = await askMe(api, id);
-		if (answer && (await noteFor({ ...answer, character_id: id }))) noted = true;
+	let noted = false;
+	if (me && gameCharacterId()) {
+		asked.add(gameCharacterId());
+		noted = await noteFor(me);
+	}
+	if (api?.character) {
+		for (const id of await sevenKCharacters()) {
+			if (id === gameCharacterId()) continue;
+			const s = strainStoreOf(id);
+			const newest = num((await rowsOf('SELECT MAX(playedAt) AS at FROM score WHERE characterId = ?', [id]))?.[0]?.at);
+			if (!newest || ((newest in s.plays || Date.now() - newest > NOTE_WITHIN) && !(s.waits ?? 0))) continue;
+			asked.add(id);
+			const answer = await askMe(api, id);
+			if (answer && (await noteFor({ ...answer, character_id: id }))) noted = true;
+		}
+	}
+	// a character no longer asked about (the game switched to another, or it didn't answer) stops waiting: otherwise
+	// the game would be asked again every check, for good
+	for (const [id, s] of strainStores) {
+		if (!asked.has(id) && (s.waits ?? 0) > 0) {
+			s.waits = 0;
+			saveStrain(id, s);
+		}
 	}
 	return noted;
 };

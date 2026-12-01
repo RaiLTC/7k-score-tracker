@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.23] - 2026-12-01
+
+### Fixed
+
+- Stop asking the game about a character's strain every 10 seconds after switching characters
+
 ## [1.2.22] - 2026-12-01
 
 ### Fixed
