@@ -4,7 +4,8 @@
 // multiplier (upgrades × prestige × genetics × medals, the API's xp_multipliers.total), fatigue (physical skills),
 // mindblock (the mindblock skills), and the mods; then a first X adds accuracy XP. Taken back out here are the
 // multiplier, the mods and mindblock; a play the rest can't be taken out of exactly isn't used: fatigued, a first X
-// maybe (100% accuracy), No Fail, or a map replayed so much mindblock took over a tenth.
+// maybe (100% accuracy), No Fail, or a map replayed so much mindblock took over a tenth of the play's XP (only its
+// skills count: a map mostly of physical skills or Memory keeps counting however often it's played).
 
 import { num } from './logic.js';
 import { MINDBLOCK_FREE, mindblockFactor } from './peak.js';
@@ -74,8 +75,10 @@ export const baseXp = (play, { history, recent, bar }) => {
 	if (num(play.acc) >= 1) return { skip: '100% accuracy (a first X may have added XP)' };
 	if (typeof bar !== 'number') return { skip: 'strain not noted' };
 	if (bar >= FATIGUED_BAR) return { skip: 'fatigued' };
+	// what mindblock took: only its own skills' XP, so a map mostly of the skills it leaves alone isn't skipped
 	const block = mindblockFactor(recent);
-	if (block < 1 - MINDBLOCK_MAX) return { skip: 'mindblock' };
+	const cut = Object.entries(play.gains).reduce((n, [sk, v]) => n + (MINDBLOCK_FREE.includes(sk) ? 0 : num(v) * (1 / block - 1)), 0);
+	if (cut > MINDBLOCK_MAX * (play.total + cut)) return { skip: 'mindblock' };
 	/** @type {Record<string, number>} */
 	const base = {};
 	for (const [sk, v] of Object.entries(play.gains)) {

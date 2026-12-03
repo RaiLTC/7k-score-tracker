@@ -39,6 +39,16 @@ test('plays that can\'t be taken back exactly aren\'t used', () => {
 	assert.equal(baseXp({ ...play, gains: { accuracy: 100 }, total: 100 }, { history: h, recent: 20, bar: 0.5 }).skip, 'mindblock');
 });
 
+test('mindblock only skips a play when its own skills lost over a tenth of the XP', () => {
+	const h = {};
+	noteMultipliers(h, skills(2), 100);
+	// mostly Speed (mindblock leaves it alone), a little Accuracy: used, however often the map was played
+	const jacks = { playedAt: 200, mods: '', gains: { speed: 970, accuracy: 30 }, total: 1000, acc: 0.97 };
+	assert.ok('base' in baseXp(jacks, { history: h, recent: 25, bar: 0.5 }));
+	// mostly Accuracy after many plays: skipped
+	assert.equal(baseXp({ ...jacks, gains: { speed: 300, accuracy: 700 } }, { history: h, recent: 25, bar: 0.5 }).skip, 'mindblock');
+});
+
 test('mindblock counts the map in the last 50 plays within a day', () => {
 	const day = 864e5, plays = [{ beatmapId: 1, playedAt: 3 * day }, { beatmapId: 2, playedAt: 3 * day - 1 }, { beatmapId: 1, playedAt: 3 * day - 2 }, { beatmapId: 1, playedAt: day }];
 	assert.equal(recentOfMap(plays, 0), 1);

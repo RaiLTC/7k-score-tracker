@@ -2,6 +2,12 @@
 
 All notable changes to 7K Score Tracker. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.24] - 2026-12-03
+
+### Fixed
+
+- Skills tab: keep counting plays of a map you replay a lot when it mostly trains skills mindblock doesn't cut, such as Jacks or Stamina
+
 ## [1.2.23] - 2026-12-01
 
 ### Fixed
